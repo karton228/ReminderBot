@@ -5,6 +5,11 @@ import org.example.command.AuthorCommand;
 import org.example.command.CommandRegistry;
 import org.example.command.HelpCommand;
 import org.example.command.StartCommand;
+/**import org.example.command.AddCommand;
+import org.example.command.ListCommand;
+import org.example.command.EditCommand;
+import org.example.command.DeleteCommand;
+
 
 /**
  * Диспетчер сообщений: разбирает текст и вызывает нужную команду.
@@ -21,6 +26,10 @@ public class BotLogic {
         registry.register(new StartCommand());
         registry.register(new AuthorCommand());
         registry.register(new AboutCommand());
+     /**   registry.register(new AddCommand());
+        registry.register(new ListCommand());
+        registry.register(new EditCommand());
+        registry.register(new DeleteCommand());**/
         registry.register(new HelpCommand(registry));
     }
 
