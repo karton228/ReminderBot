@@ -28,4 +28,11 @@ public interface ReminderRepository {
 
     /** Удалить все напоминания пользователя. */
     void deleteByChatId(long chatId);
+
+    /**
+     * Обновляет существующее напоминание.
+     * @param reminder напоминание с обновлёнными данными
+     * @return true, если напоминание успешно обновлено, иначе false
+     */
+    boolean update(Reminder reminder);
 }

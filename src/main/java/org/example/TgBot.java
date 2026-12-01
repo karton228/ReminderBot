@@ -1,5 +1,6 @@
 package org.example;
 
+import org.example.repository.InMemoryReminderRepository;
 import org.example.service.ReminderService;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;

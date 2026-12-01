@@ -7,6 +7,9 @@ import org.example.command.HelpCommand;
 import org.example.command.StartCommand;
 import org.example.command.AddCommand;
 import org.example.service.ReminderService;
+import org.example.command.ListCommand;
+import org.example.command.EditCommand;
+import org.example.command.DeleteCommand;
 
 import java.util.Locale;
 
@@ -31,9 +34,9 @@ public class BotLogic {
         registry.register(new AuthorCommand());
         registry.register(new AboutCommand());
         registry.register(new AddCommand(reminderService));
-        /**registry.register(new ListCommand());
-        registry.register(new EditCommand());
-        registry.register(new DeleteCommand());**/
+        registry.register(new ListCommand(reminderService));
+        registry.register(new EditCommand(reminderService));
+        registry.register(new DeleteCommand(reminderService));
         registry.register(new HelpCommand(registry));
     }
 

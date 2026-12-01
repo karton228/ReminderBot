@@ -55,5 +55,33 @@ public class ReminderService {
     public void shutdown() {
         scheduler.shutdown();
     }
+
+
+    public boolean edit(Long id, long chatId,
+                        LocalDateTime dateTime, String text) {
+
+        Reminder oldReminder = repository.findById(id).orElse(null);
+
+        if (oldReminder == null || oldReminder.getChatId() != chatId) {
+            return false;
+        }
+
+        Reminder updated = new Reminder(chatId, dateTime, text);
+        updated.setId(id);
+
+        return repository.update(updated);
+    }
+
+    public boolean delete(Long id, long chatId) {
+        Reminder reminder = repository.findById(id).orElse(null);
+
+        if (reminder == null || reminder.getChatId() != chatId) {
+            return false;
+        }
+
+        repository.deleteById(id);
+        return true;
+    }
+
 }
 
