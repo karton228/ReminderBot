@@ -5,8 +5,12 @@ import org.example.command.AuthorCommand;
 import org.example.command.CommandRegistry;
 import org.example.command.HelpCommand;
 import org.example.command.StartCommand;
-/**import org.example.command.AddCommand;
-import org.example.command.ListCommand;
+import org.example.command.AddCommand;
+import org.example.service.ReminderService;
+
+import java.util.Locale;
+
+/**import org.example.command.ListCommand;
 import org.example.command.EditCommand;
 import org.example.command.DeleteCommand;
 
@@ -19,15 +23,15 @@ public class BotLogic {
 
     private final CommandRegistry registry;
 
-    public BotLogic() {
+    public BotLogic(ReminderService reminderService) {
         this.registry = new CommandRegistry();
 
         // Регистрируем команды. Новая команда -> регистрируем здесь -> /help обновится сам.
         registry.register(new StartCommand());
         registry.register(new AuthorCommand());
         registry.register(new AboutCommand());
-     /**   registry.register(new AddCommand());
-        registry.register(new ListCommand());
+        registry.register(new AddCommand(reminderService));
+        /**registry.register(new ListCommand());
         registry.register(new EditCommand());
         registry.register(new DeleteCommand());**/
         registry.register(new HelpCommand(registry));
