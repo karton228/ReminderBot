@@ -24,3 +24,5 @@ hs_err_pid*
 replay_pid*
 
 scr/main/resources/token.properties
+
+reminders.db

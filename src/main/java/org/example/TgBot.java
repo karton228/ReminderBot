@@ -8,7 +8,7 @@ import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.example.repository.ReminderRepository;
-import org.example.repository.InMemoryReminderRepository;
+import org.example.repository.SqliteReminderRepository;
 
 /**
  * Класс для работы с телеграмм API
@@ -27,7 +27,7 @@ public class TgBot extends TelegramLongPollingBot implements ReminderService.Not
         this.botUserName = botUserName;
         super(token);
 
-        ReminderRepository repository = new InMemoryReminderRepository();
+        ReminderRepository repository = new SqliteReminderRepository("reminders.db");
         this.reminderService = new ReminderService(repository, this);
         this.botLogic = new BotLogic(reminderService);
     }
