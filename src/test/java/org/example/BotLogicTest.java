@@ -6,10 +6,27 @@ import org.example.repository.ReminderRepository;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BotLogicTest {
+    private ReminderService service;
+    private BotLogic logic;
+
+    @BeforeEach
+    void setUp() {
+        ReminderRepository repository = new InMemoryReminderRepository();
+        service = new ReminderService(repository, (chatId, text) -> {});
+        logic = new BotLogic(service);
+    }
+
+    @AfterEach
+    void tearDown() {
+        service.shutdown();
+    }
+
     @Test
     @DisplayName("Неизвестная команда")
     void unknownCommand() {
