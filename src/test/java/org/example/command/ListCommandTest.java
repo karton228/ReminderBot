@@ -112,13 +112,25 @@ class ListCommandTest {
 
     @Test
     void russianArgumentsWork() {
-        LocalDate today = LocalDate.now();
+        LocalDateTime tomorrow = LocalDateTime.now().plusDays(1);
 
-        service.add(1L, today.atTime(18, 0), "Тест");
+        service.add(1L, tomorrow, "Тест");
 
-        assertTrue(command.execute("сегодня", 1L).contains("Тест"));
         assertTrue(command.execute("неделя", 1L).contains("Тест"));
         assertTrue(command.execute("все", 1L).contains("Тест"));
+    }
+
+    @Test
+    void russianTodayWorks() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime laterToday = now.plusHours(1);
+
+        if (!laterToday.toLocalDate().equals(now.toLocalDate())) {
+            laterToday = now.plusMinutes(1);
+        }
+
+        service.add(1L, laterToday, "Тест сегодня");
+        assertTrue(command.execute("сегодня", 1L).contains("Тест сегодня"));
     }
 
     @Test
