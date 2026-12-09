@@ -21,19 +21,45 @@ public class SqliteReminderRepository implements ReminderRepository {
         createTable();
     }
 
+
     private void createTable() {
         String sql = "CREATE TABLE IF NOT EXISTS reminders (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "chat_id INTEGER NOT NULL, " +
                 "date_time TEXT NOT NULL, " +
-                "text TEXT NOT NULL)";
+                "text TEXT NOT NULL, " +
+                "notified INTEGER NOT NULL DEFAULT 0)";
+
         try (Connection conn = DriverManager.getConnection(url);
              Statement stmt = conn.createStatement()) {
-            stmt.execute(sql);
+
+            // Сначала создаём таблицу, если её ещё нет
+            stmt.executeUpdate(sql);
+
+            // Проверяем, существует ли столбец notified
+            boolean exists = false;
+
+            try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(reminders)")) {
+                while (rs.next()) {
+                    if ("notified".equals(rs.getString("name"))) {
+                        exists = true;
+                        break;
+                    }
+                }
+            }
+
+            // Если столбца нет, добавляем его
+            if (!exists) {
+                stmt.executeUpdate(
+                        "ALTER TABLE reminders ADD COLUMN notified INTEGER NOT NULL DEFAULT 0"
+                );
+            }
+
         } catch (SQLException e) {
-            throw new RuntimeException("Не удалось создать таблицу", e);
+            throw new RuntimeException("Не удалось создать или обновить таблицу", e);
         }
     }
+
 
     @Override
     public Reminder save(Reminder reminder) {
@@ -90,7 +116,7 @@ public class SqliteReminderRepository implements ReminderRepository {
 
     @Override
     public List<Reminder> findDue(LocalDateTime now) {
-        String sql = "SELECT * FROM reminders WHERE date_time <= ?";
+        String sql = "SELECT * FROM reminders WHERE date_time <= ? AND notified = 0";
         List<Reminder> result = new ArrayList<>();
         try (Connection conn = DriverManager.getConnection(url);
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -103,6 +129,21 @@ public class SqliteReminderRepository implements ReminderRepository {
             throw new RuntimeException("Ошибка поиска просроченных", e);
         }
         return result;
+    }
+
+    @Override
+    public void markNotified(Long id) {
+        String sql = "UPDATE reminders SET notified = 1 WHERE id = ?";
+
+        try (Connection conn = DriverManager.getConnection(url);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, id);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Ошибка обновления статуса напоминания", e);
+        }
     }
 
     @Override
@@ -131,7 +172,11 @@ public class SqliteReminderRepository implements ReminderRepository {
 
     @Override
     public boolean update(Reminder reminder) {
-        String sql = "UPDATE reminders SET chat_id = ?, date_time = ?, text = ? WHERE id = ?";
+        String sql = """
+            UPDATE reminders
+            SET chat_id = ?, date_time = ?, text = ?, notified = 0
+            WHERE id = ?
+            """;
         try (Connection conn = DriverManager.getConnection(url);
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, reminder.getChatId());

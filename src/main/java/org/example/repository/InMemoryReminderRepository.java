@@ -14,6 +14,7 @@ public class InMemoryReminderRepository implements ReminderRepository {
 
     private final Map<Long, Reminder> reminders = new LinkedHashMap<>();
     private final AtomicLong idGenerator = new AtomicLong(1);
+    private final java.util.Set<Long> notifiedIds = new java.util.HashSet<>();
 
     @Override
     public Reminder save(Reminder reminder) {
@@ -38,12 +39,19 @@ public class InMemoryReminderRepository implements ReminderRepository {
     public List<Reminder> findDue(LocalDateTime now) {
         return reminders.values().stream()
                 .filter(r -> !r.getDateTime().isAfter(now))
+                .filter(r -> !notifiedIds.contains(r.getId()))
                 .toList();
+    }
+
+    @Override
+    public void markNotified(Long id) {
+        notifiedIds.add(id);
     }
 
     @Override
     public void deleteById(Long id) {
         reminders.remove(id);
+        notifiedIds.remove(id);
     }
 
     @Override
@@ -59,6 +67,7 @@ public class InMemoryReminderRepository implements ReminderRepository {
         }
 
         reminders.put(reminder.getId(), reminder);
+        notifiedIds.remove(reminder.getId());
         return true;
     }
 }

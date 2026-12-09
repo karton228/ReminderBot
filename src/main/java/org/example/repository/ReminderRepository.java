@@ -23,6 +23,12 @@ public interface ReminderRepository {
     /** Все напоминания, время которых <= now (для отправки). */
     List<Reminder> findDue(LocalDateTime now);
 
+    /**
+     *  Помечает напоминание как отправленное пользователю.
+     * @param id идентификатор напоминания, которое необходимо отметить как отправленное
+     */
+    void markNotified(Long id);
+
     /** Удалить по id. */
     void deleteById(Long id);
 
