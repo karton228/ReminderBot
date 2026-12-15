@@ -14,3 +14,95 @@ ReminderBot — Telegram-бот, который помогает не забыв
 4. 🔔 Получить напоминание — бот сам присылает сообщение в назначенное время.
 
 5. ❌ Не забыть повторы — опционально: ежедневные, еженедельные напоминания.
+
+6. ⏰ Отложить — если сейчас неудобно, можно отложить напоминание на 5, 10 или 15 минут.
+
+7. 🛑 Отменить серию — если повторяющееся напоминание больше не нужно, серия удаляется целиком.
+
+| Команда | Описание |
+| --- | --- |
+| /start | Приветствие и краткая инструкция. |
+| /help | Список всех команд. |
+| /help <command> | Подробная справка по конкретной команде. |
+| /about | О назначении бота. |
+| /add ДД.ММ.ГГГГ ЧЧ:ММ Текст daily/weekly | Создать напоминание. |
+| /list today/week/all | Показать напоминания за период. |
+| /edit ID ДД.ММ.ГГГГ ЧЧ:ММ Новый текст| Изменить напоминание. |
+| /delete ID | Удалить напоминание. |
+| /cancel ID | Отменить серию повторяющихся напоминаний. |
+| /author | Информация об авторах. |
+
+# Кнопки под сработавшим напоминанием
+Когда напоминание срабатывает, бот присылает сообщение с кнопками:
+⏰ Отложить — выбор интервала: 5 / 10 / 15 минут.
+✅ Окей, удалить — удалить текущее срабатывание.
+❌ Отменить серию — удалить все срабатывания серии (только для повторяющихся).
+
+# Повторяющиеся напоминания
+/add 25.12.2030 10:00 Поздравить маму daily — ежедневный повтор.
+/add 25.12.2030 10:00 Поздравить маму weekly — еженедельный повтор.
+
+Как это работает:
+При создании серии первому напоминанию присваивается seriesId, равный его id.
+При срабатывании ReminderService.processDue():
+отправляет уведомление;
+помечает notified = 1;
+создаёт следующее срабатывание (+1 день или +1 неделя) в той же серии.
+Если отправка не удалась (Telegram недоступен), notified не выставляется — запись останется в очереди и будет обработана позже.
+После перезапуска бота планировщик снова опрашивает findDue(now) и подхватывает все ожидающие записи.
+
+# Отложенные напоминания
+Кнопка ⏰ Отложить под сработавшим напоминанием предлагает 5, 10 или 15 минут.
+Время сдвигается на выбранный интервал, notified сбрасывается — запись снова попадает в очередь.
+Правило повтора и seriesId сохраняются.
+
+# Технологии
+Java 17+
+
+Maven
+
+Telegram Bot API (org.telegram:telegrambots:6.9.7.1)
+
+SQLite (org.xerial:sqlite-jdbc:3.45.1.0)
+
+JUnit 5
+
+# СТРУКТУРА ПРОЕКТА
+```src/main/java/org/example/
+├── BotLogic.java                     # диспетчер команд
+├── ConfigTgBot.java                  # чтение токена и имени бота
+├── TgBot.java                        # Telegram-бот, планировщик, кнопки
+├── command/
+│   ├── Command.java                  # интерфейс команды
+│   ├── CommandRegistry.java          # реестр команд
+│   ├── StartCommand.java
+│   ├── HelpCommand.java
+│   ├── AboutCommand.java
+│   ├── AuthorCommand.java
+│   ├── AddCommand.java               # /add с поддержкой daily/weekly
+│   ├── ListCommand.java              # /list today|week|all
+│   ├── EditCommand.java
+│   ├── DeleteCommand.java
+│   └── CancelCommand.java            # /cancel — отмена серии
+├── model/
+│   ├── Reminder.java                 # модель напоминания
+│   └── RepeatRule.java               # NONE / DAILY / WEEKLY
+├── repository/
+│   ├── ReminderRepository.java       # интерфейс хранилища
+│   ├── SqliteReminderRepository.java # SQLite-реализация
+│   └── InMemoryReminderRepository.java # для тестов
+└── service/
+    ├── ReminderService.java          # бизнес-логика
+    └── ReminderScheduler.java        # периодическая проверка due
+
+src/test/java/org/example/
+├── ReminderRepeatTest.java           # повторы, перезапуск, ошибки notifier
+├── service/
+│   ├── ReminderServiceTest.java      # юнит-тесты сервиса
+└── command/
+    ├── AddCommandTest.java
+    ├── ListCommandTest.java
+    ├── EditCommandTest.java
+    ├── DeleteCommandTest.java
+    └── CancelCommandTest.java
+```
