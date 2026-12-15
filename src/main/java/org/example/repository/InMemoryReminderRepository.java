@@ -7,14 +7,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class InMemoryReminderRepository implements ReminderRepository {
 
     private final Map<Long, Reminder> reminders = new LinkedHashMap<>();
     private final AtomicLong idGenerator = new AtomicLong(1);
-    private final java.util.Set<Long> notifiedIds = new java.util.HashSet<>();
+    private final Set<Long> notifiedIds = new HashSet<>();
 
     @Override
     public Reminder save(Reminder reminder) {
@@ -57,6 +60,19 @@ public class InMemoryReminderRepository implements ReminderRepository {
     @Override
     public void deleteByChatId(long chatId) {
         reminders.values().removeIf(r -> r.getChatId() == chatId);
+    }
+
+    @Override
+    public void deleteBySeriesId(Long seriesId) {
+        List<Long> toRemove = reminders.values().stream()
+                .filter(r -> Objects.equals(r.getSeriesId(), seriesId))
+                .map(Reminder::getId)
+                .toList();
+
+        for (Long id : toRemove) {
+            reminders.remove(id);
+            notifiedIds.remove(id);
+        }
     }
 
     @Override

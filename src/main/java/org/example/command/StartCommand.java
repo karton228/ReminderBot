@@ -1,5 +1,10 @@
 package org.example.command;
 
+import org.example.model.Reminder;
+import org.example.service.ReminderService;
+
+import java.util.Optional;
+
 public class StartCommand implements Command {
 
     @Override

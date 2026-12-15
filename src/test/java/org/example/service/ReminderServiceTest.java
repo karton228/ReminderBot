@@ -76,6 +76,85 @@ class ReminderServiceTest {
         service = new ReminderService(repo, notifier);
     }
 
+    /** Одиночное напоминание сохраняется с NONE и без seriesId. */
+    @Test
+    void add_single() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "hello");
+        assertNotNull(r.getId());
+        assertEquals(RepeatRule.NONE, r.getRepeatRule());
+        assertNull(r.getSeriesId());
+    }
+
+    /** Повторяющееся: seriesId == id первого, правило сохраняется. */
+    @Test
+    void add_rep_seriesId() {
+        Reminder r = service.addRepeating(1L, LocalDateTime.now().plusHours(1), "d", RepeatRule.DAILY);
+        assertEquals(r.getId(), r.getSeriesId());
+        assertEquals(RepeatRule.DAILY, r.getRepeatRule());
+    }
+
+    /** addRepeating с NONE ведёт себя как одиночное. */
+    @Test
+    void add_rep_none() {
+        Reminder r = service.addRepeating(1L, LocalDateTime.now().plusHours(1), "o", RepeatRule.NONE);
+        assertEquals(RepeatRule.NONE, r.getRepeatRule());
+        assertNull(r.getSeriesId());
+    }
+
+    /** Одиночное: уведомление отправлено, следующее не создаётся. */
+    @Test
+    void due_single() {
+        service.add(1L, LocalDateTime.now().minusMinutes(1), "s");
+        service.processDue();
+        assertEquals(1, notifier.reminders.size());
+        assertEquals(1, repo.findByChatId(1L).size());
+    }
+
+    /** Daily: отправлено + создано следующее через +1 день. */
+    @Test
+    void due_daily() {
+        LocalDateTime past = LocalDateTime.now().minusMinutes(1);
+        service.addRepeating(1L, past, "d", RepeatRule.DAILY);
+        service.processDue();
+        assertEquals(1, notifier.reminders.size());
+        List<Reminder> all = repo.findByChatId(1L);
+        assertEquals(2, all.size());
+        assertTrue(all.stream().anyMatch(x -> x.getDateTime().equals(past.plusDays(1))));
+    }
+
+    /** Weekly: отправлено + создано следующее через +1 неделю. */
+    @Test
+    void due_weekly() {
+        LocalDateTime past = LocalDateTime.now().minusMinutes(1);
+        service.addRepeating(1L, past, "w", RepeatRule.WEEKLY);
+        service.processDue();
+        List<Reminder> all = repo.findByChatId(1L);
+        assertEquals(2, all.size());
+        assertTrue(all.stream().anyMatch(x -> x.getDateTime().equals(past.plusWeeks(1))));
+    }
+
+    /** Будущее напоминание не отправляется. */
+    @Test
+    void due_future_skip() {
+        service.add(1L, LocalDateTime.now().plusHours(1), "f");
+        service.processDue();
+        assertEquals(0, notifier.reminders.size());
+    }
+
+    /** Ошибка notifier не роняет processDue и не теряет записи. */
+    @Test
+    void due_notifier_error() {
+        service.add(1L, LocalDateTime.now().minusMinutes(1), "one");
+        service.add(2L, LocalDateTime.now().minusMinutes(1), "two");
+        ReminderService failing = new ReminderService(repo, new ReminderService.Notifier() {
+            @Override public void notify(long chatId, String text) {}
+            @Override public void notifyReminder(Reminder r) { throw new RuntimeException("boom"); }
+        });
+        assertDoesNotThrow(failing::processDue);
+        assertEquals(1, repo.findByChatId(1L).size());
+        assertEquals(1, repo.findByChatId(2L).size());
+    }
+
     /** snooze на 5 минут: время сдвигается примерно на +5 минут. */
     @Test
     void snooze_5_min() {
@@ -180,5 +259,80 @@ class ReminderServiceTest {
     void snooze_foreign() {
         Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "m");
         assertFalse(service.snooze(r.getId(), 999L, 15));
+    }
+
+    /** complete удаляет напоминание. */
+    @Test
+    void complete_ok() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "c");
+        assertTrue(service.complete(r.getId(), 1L));
+        assertTrue(repo.findById(r.getId()).isEmpty());
+    }
+
+    /** complete чужого чата запрещён. */
+    @Test
+    void complete_foreign() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "m");
+        assertFalse(service.complete(r.getId(), 999L));
+        assertTrue(repo.findById(r.getId()).isPresent());
+    }
+
+    /** edit обновляет дату и текст. */
+    @Test
+    void edit_ok() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "old");
+        LocalDateTime dt = LocalDateTime.now().plusDays(1);
+        assertTrue(service.edit(r.getId(), 1L, dt, "new"));
+        Reminder u = repo.findById(r.getId()).orElseThrow();
+        assertEquals("new", u.getText());
+        assertEquals(dt.withNano(0), u.getDateTime().withNano(0));
+    }
+
+    /** edit чужого чата запрещён. */
+    @Test
+    void edit_foreign() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "m");
+        assertFalse(service.edit(r.getId(), 999L, LocalDateTime.now(), "hack"));
+    }
+
+    /** delete удаляет напоминание. */
+    @Test
+    void delete_ok() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "d");
+        assertTrue(service.delete(r.getId(), 1L));
+        assertTrue(repo.findById(r.getId()).isEmpty());
+    }
+
+    /** delete чужого чата запрещён. */
+    @Test
+    void delete_foreign() {
+        Reminder r = service.add(1L, LocalDateTime.now().plusHours(1), "m");
+        assertFalse(service.delete(r.getId(), 999L));
+        assertTrue(repo.findById(r.getId()).isPresent());
+    }
+
+
+    /** cancelSeries удаляет все срабатывания серии. */
+    @Test
+    void cancel_series_ok() {
+        Reminder r = service.addRepeating(1L, LocalDateTime.now().minusMinutes(1), "s", RepeatRule.DAILY);
+        service.processDue();               // создаст следующее
+        assertEquals(2, repo.findByChatId(1L).size());
+        assertTrue(service.cancelSeries(1L, r.getSeriesId()));
+        assertTrue(repo.findByChatId(1L).isEmpty());
+    }
+
+    /** cancelSeries чужого чата запрещён. */
+    @Test
+    void cancel_series_foreign() {
+        Reminder r = service.addRepeating(1L, LocalDateTime.now().plusHours(1), "s", RepeatRule.DAILY);
+        assertFalse(service.cancelSeries(999L, r.getSeriesId()));
+        assertFalse(repo.findByChatId(1L).isEmpty());
+    }
+
+    /** cancelSeries(null) -> false. */
+    @Test
+    void cancel_series_null() {
+        assertFalse(service.cancelSeries(1L, null));
     }
 }

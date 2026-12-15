@@ -20,13 +20,19 @@ class DeleteCommandTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryReminderRepository();
-        service = new ReminderService(repository, (chatId, text) -> {});
+
+        ReminderService.Notifier notifier = new ReminderService.Notifier() {
+            @Override public void notify(long chatId, String text) {}
+            @Override public void notifyReminder(Reminder reminder) {}
+        };
+
+        service = new ReminderService(repository, notifier);
         command = new DeleteCommand(service);
     }
 
     @AfterEach
     void tearDown() {
-        service.shutdown();
+        // ReminderService не имеет shutdown()
     }
 
     @Test
@@ -47,14 +53,12 @@ class DeleteCommandTest {
     @Test
     void emptyArgumentShowsHelp() {
         String result = command.execute("", 1L);
-
         assertTrue(result.contains("Формат"));
     }
 
     @Test
     void nonNumericIdShowsError() {
         String result = command.execute("abc", 1L);
-
         assertEquals("ID должен быть числом.", result);
     }
 
@@ -68,9 +72,7 @@ class DeleteCommandTest {
                 )
         );
 
-        String result = command.execute(
-                reminder.getId().toString(), 1L
-        );
+        String result = command.execute(reminder.getId().toString(), 1L);
 
         assertTrue(result.contains("успешно удалено"));
         assertTrue(repository.findById(reminder.getId()).isEmpty());
@@ -79,7 +81,6 @@ class DeleteCommandTest {
     @Test
     void unknownIdShowsError() {
         String result = command.execute("999", 1L);
-
         assertTrue(result.contains("не найдено"));
     }
 
@@ -93,9 +94,7 @@ class DeleteCommandTest {
                 )
         );
 
-        String result = command.execute(
-                reminder.getId().toString(), 1L
-        );
+        String result = command.execute(reminder.getId().toString(), 1L);
 
         assertTrue(result.contains("не найдено"));
         assertTrue(repository.findById(reminder.getId()).isPresent());
@@ -126,9 +125,7 @@ class DeleteCommandTest {
                 )
         );
 
-        String result = command.execute(
-                "  " + reminder.getId() + "  ", 1L
-        );
+        String result = command.execute("  " + reminder.getId() + "  ", 1L);
 
         assertTrue(result.contains("успешно удалено"));
     }
