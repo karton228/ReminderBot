@@ -3,6 +3,8 @@ package org.example.command;
 import org.example.model.Reminder;
 import org.example.model.RepeatRule;
 import org.example.service.ReminderService;
+import org.example.model.ReminderCategory;
+import org.example.model.ReminderPriority;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,7 +34,16 @@ public class AddCommand implements Command {
         return "Создаёт напоминание.\n" +
                 "Формат: /add ДД.ММ.ГГГГ ЧЧ:ММ Текст [daily|weekly]\n" +
                 "Пример: /add 25.12.2025 10:00 Поздравить маму\n" +
-                "Пример с повтором: /add 25.12.2025 10:00 Поздравить маму daily";
+                "Пример с повтором: /add 25.12.2025 10:00 Поздравить маму daily" +
+                "\nДополнительные параметры:\n" +
+                "категория:работа — рабочее напоминание\n" +
+                "категория:учёба — учебное напоминание\n" +
+                "категория:личное — личное напоминание\n" +
+                "категория:другое — другая категория\n" +
+                "приоритет:обычный — обычный приоритет\n" +
+                "приоритет:высокий — высокий приоритет\n\n" +
+                "Пример:\n" +
+                "/add 2026-12-20 18:00 Подготовить проект категория:учёба приоритет:высокий\n";
     }
 
     @Override
@@ -60,33 +71,51 @@ public class AddCommand implements Command {
         // p[2] — весь остаток: "Купить хлеб daily" или "Купить хлеб и молоко"
         String tail = p[2].trim();
         String[] words = tail.split("\\s+");
-        String lastWord = words[words.length - 1];
-        String last = lastWord.toLowerCase();
-
         RepeatRule rule = RepeatRule.NONE;
-        String text;
+        ReminderCategory category = ReminderCategory.OTHER;
+        ReminderPriority priority = ReminderPriority.NORMAL;
 
-        if (last.equals("daily") || last.equals("ежедневно")) {
-            rule = RepeatRule.DAILY;
-            text = tail.substring(0, tail.length() - lastWord.length()).trim();
-        } else if (last.equals("weekly") || last.equals("еженедельно")) {
-            rule = RepeatRule.WEEKLY;
-            text = tail.substring(0, tail.length() - lastWord.length()).trim();
-        } else {
-            text = tail;
+        java.util.List<String> textWords = new java.util.ArrayList<>();
+
+        try {
+            for (String word : words) {
+                String lower = word.toLowerCase();
+
+                if (lower.startsWith("категория:")) {
+                    category = ReminderCategory.fromValue(
+                            word.substring("категория:".length()));
+                } else if (lower.startsWith("приоритет:")) {
+                    priority = ReminderPriority.fromValue(
+                            word.substring("приоритет:".length()));
+                } else if (lower.equals("daily")
+                        || lower.equals("ежедневно")) {
+                    rule = RepeatRule.DAILY;
+                } else if (lower.equals("weekly")
+                        || lower.equals("еженедельно")) {
+                    rule = RepeatRule.WEEKLY;
+                } else {
+                    textWords.add(word);
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
         }
+
+        String text = String.join(" ", textWords).trim();
 
         if (text.isBlank()) {
             return "Текст напоминания не может быть пустым.";
         }
 
         if (rule == RepeatRule.NONE) {
-            service.add(chatId, dt, text);
-            return "Добавлено: " + dt.format(fmt) + " — " + text;
+            service.add(chatId, dt, text, category, priority);
+            return "Добавлено: " + dt.format(fmt) + " — " + text + "\nКатегория: " + category.getDisplayName()
+                    + "\nПриоритет: " + priority.getDisplayName();
         } else {
-            Reminder saved = service.addRepeating(chatId, dt, text, rule);
+            Reminder saved = service.addRepeating(chatId, dt, text, rule, category, priority);
             return "Добавлено с повтором (" + rule + ", серия #" + saved.getSeriesId() + "): "
-                    + dt.format(fmt) + " — " + text;
+                    + dt.format(fmt) + " — " + text + "\nКатегория: " + category.getDisplayName()
+                    + "\nПриоритет: " + priority.getDisplayName();
         }
     }
 }

@@ -2,6 +2,8 @@ package org.example.repository;
 
 import org.example.model.Reminder;
 import org.example.model.RepeatRule;
+import org.example.model.ReminderCategory;
+import org.example.model.ReminderPriority;
 
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -9,6 +11,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+
 
 public class SqliteReminderRepository implements ReminderRepository {
 
@@ -31,7 +35,9 @@ public class SqliteReminderRepository implements ReminderRepository {
                 "text TEXT NOT NULL, " +
                 "notified INTEGER NOT NULL DEFAULT 0, " +
                 "repeat_rule TEXT NOT NULL DEFAULT 'NONE', " +
-                "series_id INTEGER)";
+                "series_id INTEGER, " +
+                "category TEXT NOT NULL DEFAULT 'OTHER', " +
+                "priority TEXT NOT NULL DEFAULT 'NORMAL')";;
 
         try (Connection conn = DriverManager.getConnection(url);
              Statement stmt = conn.createStatement()) {
@@ -42,6 +48,8 @@ public class SqliteReminderRepository implements ReminderRepository {
             boolean hasNotified = false;
             boolean hasRepeatRule = false;
             boolean hasSeriesId = false;
+            boolean hasCategory = false;
+            boolean hasPriority = false;
 
             try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(reminders)")) {
                 while (rs.next()) {
@@ -49,6 +57,8 @@ public class SqliteReminderRepository implements ReminderRepository {
                     if ("notified".equals(col)) hasNotified = true;
                     if ("repeat_rule".equals(col)) hasRepeatRule = true;
                     if ("series_id".equals(col)) hasSeriesId = true;
+                    if ("category".equals(col)) hasCategory = true;
+                    if ("priority".equals(col)) hasPriority = true;
                 }
             }
 
@@ -68,6 +78,19 @@ public class SqliteReminderRepository implements ReminderRepository {
                         "ALTER TABLE reminders ADD COLUMN series_id INTEGER"
                 );
             }
+            if (!hasCategory) {
+                stmt.executeUpdate(
+                        "ALTER TABLE reminders ADD COLUMN category " +
+                                "TEXT NOT NULL DEFAULT 'OTHER'"
+                );
+            }
+
+            if (!hasPriority) {
+                stmt.executeUpdate(
+                        "ALTER TABLE reminders ADD COLUMN priority " +
+                                "TEXT NOT NULL DEFAULT 'NORMAL'"
+                );
+            }
 
         } catch (SQLException e) {
             throw new RuntimeException("Не удалось создать или обновить таблицу", e);
@@ -77,8 +100,8 @@ public class SqliteReminderRepository implements ReminderRepository {
 
     @Override
     public Reminder save(Reminder reminder) {
-        String sql = "INSERT INTO reminders (chat_id, date_time, text, notified, repeat_rule, series_id) " +
-                "VALUES (?, ?, ?, 0, ?, ?)";
+        String sql = "INSERT INTO reminders (chat_id, date_time, text, notified, repeat_rule, series_id, category, priority) " +
+                "VALUES (?, ?, ?, 0, ?, ?, ?, ?)";
         try (Connection conn = DriverManager.getConnection(url);
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
@@ -91,6 +114,8 @@ public class SqliteReminderRepository implements ReminderRepository {
             } else {
                 ps.setNull(5, Types.INTEGER);
             }
+            ps.setString(6, reminder.getCategory().name());
+            ps.setString(7, reminder.getPriority().name());
 
             ps.executeUpdate();
 
@@ -198,7 +223,7 @@ public class SqliteReminderRepository implements ReminderRepository {
         String sql = """
             UPDATE reminders
             SET chat_id = ?, date_time = ?, text = ?, notified = 0,
-                repeat_rule = ?, series_id = ?
+                repeat_rule = ?, series_id = ?, category = ?, priority = ?
             WHERE id = ?
             """;
         try (Connection conn = DriverManager.getConnection(url);
@@ -212,7 +237,9 @@ public class SqliteReminderRepository implements ReminderRepository {
             } else {
                 ps.setNull(5, Types.INTEGER);
             }
-            ps.setLong(6, reminder.getId());
+            ps.setString(6, reminder.getCategory().name());
+            ps.setString(7, reminder.getPriority().name());
+            ps.setLong(8, reminder.getId());
 
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -226,7 +253,9 @@ public class SqliteReminderRepository implements ReminderRepository {
                 LocalDateTime.parse(rs.getString("date_time"), FMT),
                 rs.getString("text"),
                 RepeatRule.valueOf(rs.getString("repeat_rule")),
-                rs.getObject("series_id") == null ? null : rs.getLong("series_id")
+                rs.getObject("series_id") == null ? null : rs.getLong("series_id"),
+                ReminderCategory.valueOf(rs.getString("category")),
+                ReminderPriority.valueOf(rs.getString("priority"))
         );
         r.setId(rs.getLong("id"));
         return r;

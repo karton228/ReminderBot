@@ -3,6 +3,8 @@ package org.example.service;
 import org.example.model.Reminder;
 import org.example.model.RepeatRule;
 import org.example.repository.ReminderRepository;
+import org.example.model.ReminderCategory;
+import org.example.model.ReminderPriority;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,6 +41,18 @@ public class ReminderService {
         return repository.save(reminder);
     }
 
+    public Reminder add(long chatId, LocalDateTime dateTime,
+                        String text, ReminderCategory category,
+                        ReminderPriority priority) {
+
+        Reminder reminder = new Reminder(
+                chatId, dateTime, text,
+                RepeatRule.NONE, null, category, priority
+        );
+
+        return repository.save(reminder);
+    }
+
     /**
      * Создаёт повторяющееся напоминание.
      * Первое срабатывание — в first, далее по правилу rule.
@@ -58,6 +72,32 @@ public class ReminderService {
         Reminder withSeries = new Reminder(
                 chatId, first, text, rule, firstReminder.getId()
         );
+        withSeries.setId(firstReminder.getId());
+        repository.update(withSeries);
+
+        return withSeries;
+    }
+
+    public Reminder addRepeating(long chatId, LocalDateTime first,
+                                 String text, RepeatRule rule,
+                                 ReminderCategory category,
+                                 ReminderPriority priority) {
+
+        if (rule == null || rule == RepeatRule.NONE) {
+            return add(chatId, first, text, category, priority);
+        }
+
+        Reminder firstReminder = new Reminder(
+                chatId, first, text, rule, null, category, priority
+        );
+
+        firstReminder = repository.save(firstReminder);
+
+        Reminder withSeries = new Reminder(
+                chatId, first, text, rule,
+                firstReminder.getId(), category, priority
+        );
+
         withSeries.setId(firstReminder.getId());
         repository.update(withSeries);
 
@@ -91,7 +131,9 @@ public class ReminderService {
                 dateTime,
                 text,
                 existing.getRepeatRule(),
-                existing.getSeriesId()
+                existing.getSeriesId(),
+                existing.getCategory(),
+                existing.getPriority()
         );
         updated.setId(existing.getId());
         return repository.update(updated);
@@ -112,7 +154,9 @@ public class ReminderService {
                 LocalDateTime.now().plusMinutes(minutes),
                 existing.getText(),
                 existing.getRepeatRule(),
-                existing.getSeriesId()
+                existing.getSeriesId(),
+                existing.getCategory(),
+                existing.getPriority()
         );
         updated.setId(existing.getId());
         return repository.update(updated);
@@ -167,7 +211,9 @@ public class ReminderService {
                                 next,
                                 r.getText(),
                                 r.getRepeatRule(),
-                                r.getSeriesId()
+                                r.getSeriesId(),
+                                r.getCategory(),
+                                r.getPriority()
                         );
                         repository.save(nextReminder);
                     }

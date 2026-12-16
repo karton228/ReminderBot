@@ -2,6 +2,8 @@ package org.example.command;
 
 import org.example.model.Reminder;
 import org.example.service.ReminderService;
+import org.example.model.ReminderCategory;
+import org.example.model.ReminderPriority;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,7 +39,10 @@ public class ListCommand implements Command {
     public String detailedHelp() {
         return "/list today - на сегодня\n" +
                 "/list week - на неделю\n" +
-                "/list all - все напоминания";
+                "/list all - все напоминания\n" +
+                "/list all категория:работа\n" +
+                "/list all приоритет:высокий\n" +
+                "/list all категория:учёба приоритет:высокий";
     }
 
     @Override
@@ -50,7 +55,37 @@ public class ListCommand implements Command {
                     "/list all - все напоминания";
         }
 
-        String period = arg.trim().toLowerCase(Locale.ROOT);
+        String[] parts = arg.trim().split("\\s+");
+        String period = parts[0].toLowerCase(Locale.ROOT);
+
+        ReminderCategory category = null;
+        ReminderPriority priority = null;
+
+
+        //обработка фильтров
+        try {
+            for (int i = 1; i < parts.length; i++) {
+
+                String filter = parts[i].toLowerCase(Locale.ROOT);
+
+                if (filter.startsWith("категория:")) {
+                    category = ReminderCategory.fromValue(
+                            filter.substring("категория:".length())
+                    );
+
+                } else if (filter.startsWith("приоритет:")) {
+                    priority = ReminderPriority.fromValue(
+                            filter.substring("приоритет:".length())
+                    );
+
+                } else {
+                    return "Неизвестный фильтр: " + parts[i];
+                }
+            }
+
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -76,10 +111,11 @@ public class ListCommand implements Command {
 
             case "week":
             case "неделя":
-                LocalDateTime endWeek = now.plusDays(7);
+                LocalDateTime startWeek = LocalDate.now().atStartOfDay();
+                LocalDateTime endWeek = LocalDate.now().plusDays(7).atTime(LocalTime.MAX);
 
                 reminders = reminders.stream()
-                        .filter(r -> !r.getDateTime().isBefore(now)
+                        .filter(r -> !r.getDateTime().isBefore(startWeek)
                                 && !r.getDateTime().isAfter(endWeek))
                         .collect(Collectors.toList());
 
@@ -98,6 +134,24 @@ public class ListCommand implements Command {
                         "/list all";
         }
 
+        // Фильтрация по категории
+        if (category != null) {
+            ReminderCategory selectedCategory = category;
+
+            reminders = reminders.stream()
+                    .filter(r -> r.getCategory() == selectedCategory)
+                    .collect(Collectors.toList());
+        }
+
+        // Фильтрация по приоритету
+        if (priority != null) {
+            ReminderPriority selectedPriority = priority;
+
+            reminders = reminders.stream()
+                    .filter(r -> r.getPriority() == selectedPriority)
+                    .collect(Collectors.toList());
+        }
+
         if (reminders.isEmpty()) {
             return "📭 Напоминаний за выбранный период нет.";
         }
@@ -112,6 +166,12 @@ public class ListCommand implements Command {
                     .append("\n")
                     .append("   📝 ")
                     .append(reminder.getText())
+                    .append("\n")
+                    .append("   Категория: ")
+                    .append(reminder.getCategory().getDisplayName())
+                    .append("\n")
+                    .append("   Приоритет: ")
+                    .append(reminder.getPriority().getDisplayName())
                     .append("\n\n");
         }
 
