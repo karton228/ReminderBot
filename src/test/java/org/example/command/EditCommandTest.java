@@ -23,17 +23,18 @@ class EditCommandTest {
     void setUp() {
         repository = new InMemoryReminderRepository();
 
-        service = new ReminderService(
-                repository,
-                (id, text) -> {}
-        );
+        ReminderService.Notifier notifier = new ReminderService.Notifier() {
+            @Override public void notify(long chatId, String text) {}
+            @Override public void notifyReminder(Reminder reminder) {}
+        };
 
+        service = new ReminderService(repository, notifier);
         command = new EditCommand(service);
     }
 
     @AfterEach
     void tearDown() {
-        service.shutdown();
+        // ReminderService не имеет shutdown()
     }
 
     @Test
@@ -55,7 +56,6 @@ class EditCommandTest {
     @Test
     void shouldShowHelpWhenArgumentIsEmpty() {
         String result = command.execute("", chatId);
-
         assertTrue(result.contains("Формат"));
     }
 
@@ -174,4 +174,3 @@ class EditCommandTest {
         assertEquals("Купить новый подарок маме", updated.getText());
     }
 }
-

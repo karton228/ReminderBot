@@ -19,7 +19,14 @@ class AddCommandTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryReminderRepository();
-        ReminderService service = new ReminderService(repository, (chatId, text) -> {});
+
+        // Notifier теперь имеет два метода — используем анонимный класс
+        ReminderService.Notifier notifier = new ReminderService.Notifier() {
+            @Override public void notify(long chatId, String text) {}
+            @Override public void notifyReminder(Reminder reminder) {}
+        };
+
+        ReminderService service = new ReminderService(repository, notifier);
         command = new AddCommand(service);
     }
 
@@ -92,5 +99,40 @@ class AddCommandTest {
 
         assertEquals(1, repository.findByChatId(1L).size());
         assertEquals(1, repository.findByChatId(2L).size());
+    }
+
+    // ---------- новые тесты на повторы ----------
+
+    /** /add ... daily создаёт повторяющееся напоминание. */
+    @Test
+    void dailyRepeat() {
+        String reply = command.execute("25.12.2030 18:30 Купить хлеб daily", 1L);
+        assertTrue(reply.contains("повтор"));
+
+        List<Reminder> reminders = repository.findByChatId(1L);
+        assertEquals(1, reminders.size());
+        assertEquals(org.example.model.RepeatRule.DAILY, reminders.get(0).getRepeatRule());
+        assertNotNull(reminders.get(0).getSeriesId());
+    }
+
+    /** /add ... weekly создаёт еженедельное напоминание. */
+    @Test
+    void weeklyRepeat() {
+        String reply = command.execute("25.12.2030 18:30 Купить хлеб weekly", 1L);
+        assertTrue(reply.contains("повтор"));
+
+        List<Reminder> reminders = repository.findByChatId(1L);
+        assertEquals(1, reminders.size());
+        assertEquals(org.example.model.RepeatRule.WEEKLY, reminders.get(0).getRepeatRule());
+    }
+
+    /** Без флага — одиночное напоминание. */
+    @Test
+    void noRepeat() {
+        command.execute("25.12.2030 18:30 Купить хлеб", 1L);
+
+        List<Reminder> reminders = repository.findByChatId(1L);
+        assertEquals(org.example.model.RepeatRule.NONE, reminders.get(0).getRepeatRule());
+        assertNull(reminders.get(0).getSeriesId());
     }
 }

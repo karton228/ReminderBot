@@ -7,11 +7,20 @@ public class Reminder {
     private final long chatId;
     private final LocalDateTime dateTime;
     private final String text;
+    private final RepeatRule repeatRule; // NONE, DAILY, WEEKLY
+    private final Long seriesId;         // null для одиночных
 
     public Reminder(long chatId, LocalDateTime dateTime, String text) {
+        this(chatId, dateTime, text, RepeatRule.NONE, null);
+    }
+
+    public Reminder(long chatId, LocalDateTime dateTime, String text,
+                    RepeatRule repeatRule, Long seriesId) {
         this.chatId = chatId;
         this.dateTime = dateTime;
         this.text = text;
+        this.repeatRule = repeatRule == null ? RepeatRule.NONE : repeatRule;
+        this.seriesId = seriesId;
     }
 
     public Long getId() { return id; }
@@ -20,9 +29,16 @@ public class Reminder {
     public long getChatId() { return chatId; }
     public LocalDateTime getDateTime() { return dateTime; }
     public String getText() { return text; }
+    public RepeatRule getRepeatRule() { return repeatRule; }
+    public Long getSeriesId() { return seriesId; }
+
+    public boolean isRepeating() {
+        return repeatRule != RepeatRule.NONE;
+    }
 
     @Override
     public String toString() {
-        return "[" + id + "] " + dateTime + " — " + text;
+        return "[" + id + "] " + dateTime + " — " + text +
+                (isRepeating() ? " (" + repeatRule + ")" : "");
     }
 }
