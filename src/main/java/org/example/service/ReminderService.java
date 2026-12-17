@@ -139,6 +139,10 @@ public class ReminderService {
         return repository.update(updated);
     }
 
+    public List<Reminder> listPendingByChatId(long chatId) {
+        return repository.findPendingByChatId(chatId);
+    }
+
     /**
      * Отложить напоминание на minutes минут.
      * Сдвигает date_time и сбрасывает notified.

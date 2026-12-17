@@ -272,4 +272,24 @@ public class SqliteReminderRepository implements ReminderRepository {
             throw new RuntimeException("Ошибка удаления серии", e);
         }
     }
+
+    // только ожидающие (notified = 0)
+    @Override
+    public List<Reminder> findPendingByChatId(long chatId) {
+        String sql = "SELECT * FROM reminders " +
+                "WHERE chat_id = ? AND notified = 0 " +
+                "ORDER BY date_time";
+        List<Reminder> result = new ArrayList<>();
+        try (Connection conn = DriverManager.getConnection(url);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, chatId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                result.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Ошибка поиска ожидающих напоминаний", e);
+        }
+        return result;
+    }
 }

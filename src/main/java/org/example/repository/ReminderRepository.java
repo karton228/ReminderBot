@@ -43,4 +43,7 @@ public interface ReminderRepository {
      * @return true, если напоминание успешно обновлено, иначе false
      */
     boolean update(Reminder reminder);
+
+    /** Только ожидающие (notified = 0) напоминания чата. */
+    List<Reminder> findPendingByChatId(long chatId);
 }

@@ -5,6 +5,10 @@ import org.example.model.RepeatRule;
 import org.example.repository.ReminderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.util.Comparator;
+import java.util.Objects;
+import java.util.HashSet;
+import java.util.Set;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -34,6 +38,18 @@ class ReminderServiceTest {
             List<Reminder> res = new ArrayList<>();
             for (Reminder r : store.values())
                 if (r.getChatId() == chatId) res.add(r);
+            res.sort(Comparator.comparing(Reminder::getDateTime));
+            return res;
+        }
+        private final Set<Long> notifiedIds = new HashSet<>();
+        @Override
+        public List<Reminder> findPendingByChatId(long chatId) {
+            List<Reminder> res = new ArrayList<>();
+            for (Reminder r : store.values()) {
+                if (r.getChatId() == chatId && !notifiedIds.contains(r.getId())) {
+                    res.add(r);
+                }
+            }
             res.sort(Comparator.comparing(Reminder::getDateTime));
             return res;
         }

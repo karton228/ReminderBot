@@ -89,7 +89,12 @@ public class ListCommand implements Command {
 
         LocalDateTime now = LocalDateTime.now();
 
-        List<Reminder> reminders = service.listByChatId(chatId);
+        List<Reminder> reminders;
+        if (period.equals("all") || period.equals("все") || period.equals("всё")) {
+            reminders = service.listPendingByChatId(chatId);
+        } else {
+            reminders = service.listByChatId(chatId);
+        }
 
         reminders = reminders.stream()
                 .sorted(Comparator.comparing(Reminder::getDateTime))
@@ -106,7 +111,6 @@ public class ListCommand implements Command {
                         .filter(r -> !r.getDateTime().isBefore(startToday)
                                 && !r.getDateTime().isAfter(endToday))
                         .collect(Collectors.toList());
-
                 break;
 
             case "week":
@@ -118,12 +122,12 @@ public class ListCommand implements Command {
                         .filter(r -> !r.getDateTime().isBefore(startWeek)
                                 && !r.getDateTime().isAfter(endWeek))
                         .collect(Collectors.toList());
-
                 break;
 
             case "all":
             case "все":
             case "всё":
+                // уже взяты pending в начале
                 break;
 
             default:

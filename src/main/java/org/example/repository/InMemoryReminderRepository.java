@@ -3,6 +3,7 @@ package org.example.repository;
 import org.example.model.Reminder;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +36,15 @@ public class InMemoryReminderRepository implements ReminderRepository {
     public List<Reminder> findByChatId(long chatId) {
         return reminders.values().stream()
                 .filter(r -> r.getChatId() == chatId)
+                .toList();
+    }
+
+    @Override
+    public List<Reminder> findPendingByChatId(long chatId) {
+        return reminders.values().stream()
+                .filter(r -> r.getChatId() == chatId)
+                .filter(r -> !notifiedIds.contains(r.getId()))
+                .sorted(Comparator.comparing(Reminder::getDateTime))
                 .toList();
     }
 

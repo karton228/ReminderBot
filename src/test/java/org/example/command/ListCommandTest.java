@@ -251,5 +251,14 @@ class ListCommandTest {
             }
             return false;
         }
+
+        @Override
+        public synchronized List<Reminder> findPendingByChatId(long chatId) {
+            return reminders.stream()
+                    .filter(r -> r.getChatId() == chatId)
+                    .filter(r -> !notifiedIds.contains(r.getId()))
+                    .sorted(java.util.Comparator.comparing(Reminder::getDateTime))
+                    .collect(java.util.stream.Collectors.toList());
+        }
     }
 }
