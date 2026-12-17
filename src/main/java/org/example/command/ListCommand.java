@@ -159,9 +159,12 @@ public class ListCommand implements Command {
         StringBuilder result = new StringBuilder();
         result.append("📋 Ваши напоминания:\n\n");
 
+        int index = 1;
         for (Reminder reminder : reminders) {
-            result.append(reminder.getId())
-                    .append(". 📅 ")
+            result.append(index++)
+                    .append(". [ID: ")
+                    .append(reminder.getId())
+                    .append("] 📅 ")
                     .append(reminder.getDateTime().format(fmt))
                     .append("\n")
                     .append("   📝 ")

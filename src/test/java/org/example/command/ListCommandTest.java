@@ -159,6 +159,23 @@ class ListCommandTest {
         assertTrue(result.indexOf("Раньше") < result.indexOf("Позднее"));
     }
 
+    @Test
+    void listAllStartsWithOneAndShowsRealId() {
+        Reminder first = service.add(1L, LocalDateTime.now().plusDays(1), "Первое");
+        service.add(1L, LocalDateTime.now().plusDays(2), "Второе");
+
+        service.delete(first.getId(), 1L);   // удаляем первое, чтобы id сдвинулся
+
+        String result = command.execute("all", 1L);
+
+        assertTrue(result.contains("1. "), "нумерация с 1, получили:\n" + result);
+        assertFalse(result.contains("2. "), "не должно быть 2. в начале, получили:\n" + result);
+        // реальный id второго напоминания виден
+        Reminder second = service.listByChatId(1L).get(0);
+        assertTrue(result.contains("[ID: " + second.getId() + "]"),
+                "должен быть виден реальный ID, получили:\n" + result);
+    }
+
     // Тестовая реализация хранилища
     private static class TestRepository implements ReminderRepository {
 
